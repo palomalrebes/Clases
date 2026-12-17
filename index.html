@@ -78,7 +78,7 @@ body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color:
 .pal-nombre { font-size: 14px; font-weight: 700; }
 .pal-pack { font-size: 11px; color: var(--muted); }
 .pal-estado { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; margin-left: auto; white-space: nowrap; }
-.est-curso{background:#eef5ed;color:#3a6e35;} .est-completo{background:var(--iris-pale);color:var(--iris);} .est-inicio{background:#f5f5f5;color:#999;}
+.est-curso{background:#eef5ed;color:#3a6e35;} .est-completo{background:var(--iris-pale);color:var(--iris);} .est-inicio{background:#f5f5f5;color:#999;} .est-pausa{background:#fff4d6;color:#7a5a00;}
 .pal-nums { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
 .pal-barra-track { background: #ede0f2; border-radius: 20px; height: 7px; overflow: hidden; margin-bottom: 8px; }
 .pal-barra-fill { height: 7px; border-radius: 20px; background: var(--iris); }
@@ -256,7 +256,12 @@ body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color:
 </div>
 
 <script>
-const PALOMA_CODE = "sgl41612406";
+// Huella (SHA-256) del código de Paloma: el código en sí no está escrito en la página.
+const PALOMA_HASH = "98e5ebd704b3f8c1764160b24f5c9fd91725179cb7bc7b1a43872d99d32db05d";
+async function huella(txt) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(txt));
+  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+}
 const ALIAS = "Palo97.NX";
 
 // ── URL DEL GOOGLE APPS SCRIPT ───────────────────────────────────
@@ -268,10 +273,13 @@ const SHEETS_URL = "https://script.google.com/macros/s/AKfycbzZk3kOCpqYsxooKCYNR
 // Acá solo están los datos que no cambian seguido.
 // Una clase con recuperacion: true se muestra en el calendario pero
 // no se cuenta dentro del pack del mes (ya estaba pagada).
+// pausa: true en un alumno lo muestra "En pausa": conserva su historial y no pide pago.
+// usd: monto en un mes = se cobra en dólares por PayPal (en vez de pesos por alias).
 const alumnosBase = [
   {
     nombre: "Emilia",
     codigo: "Emi2026",
+    pausa: true, // en pausa desde diciembre 2026: borrar esta línea cuando retome
     drive: "https://drive.google.com/drive/folders/1nEbVbEk_j23UU5qWWZcwu_1kKWE1FJ4o?usp=drive_link",
     horario: "Lunes y jueves 16:30–17:30",
     meses: [
@@ -331,21 +339,33 @@ const alumnosBase = [
       },
       {
         mes: "2026-11", label: "Noviembre 2026",
-        pack: 12, precioHora: 13, descuento: 0, nota: "Pack nuevo de 12hs (AR$156), arrancó el miércoles 28/10. Miércoles y viernes 17:00–18:00. Acá están las 2 clases de fines de octubre y las 8 de noviembre; las 2 últimas se completan en diciembre.",
+        pack: 12, precioHora: 13, descuento: 0, nota: "Pack nuevo de 12hs (AR$156), arrancó el miércoles 28/10. Miércoles y viernes 17:00–18:00. Terminó el 4/12.",
         clases: [
           { fecha: "2026-10-28" }, { fecha: "2026-10-30" },
           { fecha: "2026-11-04" }, { fecha: "2026-11-06" },
           { fecha: "2026-11-11" }, { fecha: "2026-11-13" },
           { fecha: "2026-11-18" }, { fecha: "2026-11-20" },
           { fecha: "2026-11-25" }, { fecha: "2026-11-27" },
+          { fecha: "2026-12-02" }, { fecha: "2026-12-04" },
         ]
       },
       {
         mes: "2026-12", label: "Diciembre 2026",
-        pack: 12, precioHora: 13, descuento: 0, nota: "Continuación del pack de 12hs que arrancó el 28/10 (ya pago). Acá se completan las 2 últimas clases.",
+        pack: 12, precioHora: 13, descuento: 0, nota: "Pack nuevo de 12hs (AR$156), arrancó el miércoles 9/12. Miércoles y viernes 17:00–18:00. El viernes 25/12 no hay clase. Las 6 clases que faltan se completan en enero.",
+        clases: [
+          { fecha: "2026-12-09" }, { fecha: "2026-12-11" },
+          { fecha: "2026-12-16" }, { fecha: "2026-12-18" },
+          { fecha: "2026-12-23" }, { fecha: "2026-12-30" },
+        ]
+      },
+      {
+        mes: "2027-01", label: "Enero 2027",
+        pack: 12, precioHora: 13, descuento: 0, nota: "Continuación del pack de 12hs que arrancó el 9/12 (ya pago). El viernes 1/1 no hay clase. Acá se completan las 6 últimas clases.",
         acumulaDesdeMesAnterior: true,
         clases: [
-          { fecha: "2026-12-02" }, { fecha: "2026-12-04" },
+          { fecha: "2027-01-06" }, { fecha: "2027-01-08" },
+          { fecha: "2027-01-13" }, { fecha: "2027-01-15" },
+          { fecha: "2027-01-20" }, { fecha: "2027-01-22" },
         ]
       },
     ]
@@ -353,6 +373,7 @@ const alumnosBase = [
   {
     nombre: "Maca",
     codigo: "Maca2026",
+    pausa: true, // en pausa desde diciembre 2026: borrar esta línea cuando retome
     drive: "https://drive.google.com/drive/folders/15FMFo5WOsqfo2Dq-H9iWyCNBZiHZVYjV",
     horario: "Jueves 18:00–19:00",
     meses: [
@@ -442,6 +463,7 @@ const alumnosBase = [
   {
     nombre: "Pavel",
     codigo: "Pavel2026",
+    pausa: true, // en pausa desde diciembre 2026: borrar esta línea cuando retome
     drive: "https://drive.google.com/drive/folders/1QZMIYKdOMg38IkixJKeg8VxWP6djghm8?usp=drive_link",
     horario: "Martes y jueves 13:00–14:00",
     meses: [
@@ -462,6 +484,22 @@ const alumnosBase = [
           { fecha: "2026-11-10" }, { fecha: "2026-11-12" },
           { fecha: "2026-11-17" }, { fecha: "2026-11-19" },
           { fecha: "2026-11-24" }, { fecha: "2026-11-26" },
+        ]
+      },
+    ]
+  },
+  {
+    nombre: "Jesus",
+    codigo: "Jesus2026",
+    drive: "https://drive.google.com/drive/folders/1ae5BI0fGkpITK57uORWvee2bWeVAgAVQ",
+    horario: "Martes y jueves 10:00–11:00 (México) / 13:00–14:00 (Argentina)",
+    meses: [
+      {
+        mes: "2026-12", label: "Diciembre 2026",
+        pack: 4, usd: 41, descuento: 0, nota: "Pack de 4 clases: martes y jueves a las 10:00 de México (13:00 de Argentina).",
+        clases: [
+          { fecha: "2026-12-17" }, { fecha: "2026-12-22" },
+          { fecha: "2026-12-24" }, { fecha: "2026-12-29" },
         ]
       },
     ]
@@ -577,10 +615,10 @@ function calcTomadas(a, idx) {
 // ── DISPONIBILIDAD ───────────────────────────────────────────────
 const DISPONIBILIDAD = {
   1: [[9,10],[12,20]],
-  2: [[18,20]],
-  3: [[9,10],[16,20]],
-  4: [[9,10],[14,16],[18,20]], // jueves 13:00 ocupado por Pavel
-  5: [[13,15],[19,20]],
+  2: [[18,20]], // martes 13:00 ocupado por Jesus
+  3: [[9,10],[16,17],[18,20]], // miércoles 17:00 ocupado por Misha
+  4: [[9,10],[14,20]], // jueves 13:00 ocupado por Jesus
+  5: [[13,15],[19,20]], // viernes 17:00 ocupado por Misha
 };
 // Días especiales: sin disponibilidad completa (YYYY-MM-DD)
 const DIAS_ESPECIALES = new Set([]); // Sin días completamente bloqueados este mes
@@ -754,10 +792,14 @@ function renderAlumnoView(a) {
   const pct = Math.min(100, Math.round(tomadas / packTotal * 100));
   const precioNormal = packTotal * m.precioHora;
   const aPagar = Math.max(0, precioNormal - m.descuento);
-  const pagoHtml = m.acumulaDesdeMesAnterior
+  const pagoHtml = a.pausa
+    ? `<div class="pago-card"><strong>Tus clases están en pausa</strong><br>Cuando quieras retomar, escribile a Paloma y buscan un horario. Acá abajo te queda el historial.</div>`
+    : m.usd
+    ? `<div class="pago-card"><strong>Tu pack</strong><br>Pack ${packTotal}hs: <strong>US$${m.usd}</strong> por PayPal<br><span style="font-size:11px;color:var(--muted)">Comisiones incluidas</span></div>`
+    : m.acumulaDesdeMesAnterior
     ? `<div class="pago-card"><strong>Pago este mes</strong><br>Este mes no pagás: es la continuación del pack que ya pagaste.</div>`
     : `<div class="pago-card"><strong>Pago este mes</strong><br>Pack ${packTotal}hs: AR$${precioNormal}${m.descuento > 0 ? ` — Descuento clases a favor: AR$${m.descuento}` : ""}<br><strong>Total a pagar: AR$${aPagar}</strong><br><span style="font-size:11px;color:var(--muted)">Precio por hora: AR$${m.precioHora}</span><div class="alias-row" style="margin:8px 0 0"><span class="alias-label">Alias</span><span class="alias-value">${ALIAS}</span><button class="copy-btn" onclick="copiarAlias(this)">Copiar</button></div></div>`;
-  const notaHtml = m.nota ? `<div class="pago-card" style="background:#f0f7ee;border-color:#b8dab3;color:#2d4a2a"><strong>Nota</strong><br>${m.nota}</div>` : "";
+  const notaHtml = m.nota && !a.pausa ? `<div class="pago-card" style="background:#f0f7ee;border-color:#b8dab3;color:#2d4a2a"><strong>Nota</strong><br>${m.nota}</div>` : "";
   const clasesHtml = m.clases.map(claseRowHtml).join("");
   const mesTabs = a.meses.length > 1 ? `<div class="mes-tabs">${a.meses.map((mes, i) => `<button class="mes-tab ${i===idx?"active":""}" onclick="setAlumnoMes('${a.codigo}',${i})">${mes.label}</button>`).join("")}</div>` : "";
   const [yr, mo] = m.mes.split("-").map(Number);
@@ -765,7 +807,7 @@ function renderAlumnoView(a) {
   document.getElementById("alumno-view").innerHTML = `
     <div class="alumno-header">
       <div class="av-avatar">${initials(a.nombre)}</div>
-      <div><div class="av-name">${a.nombre}</div><div class="av-pack">${m.pack ? "Pack "+m.pack+"hs" : "Pack por confirmar"} · ${m.label}</div><div class="av-pack" style="margin-top:2px">🕐 ${a.horario}</div></div>
+      <div><div class="av-name">${a.nombre}</div><div class="av-pack">${m.pack ? "Pack "+m.pack+"hs" : "Pack por confirmar"} · ${m.label}</div><div class="av-pack" style="margin-top:2px">${a.pausa ? "⏸ En pausa" : "🕐 " + a.horario}</div></div>
       <button class="logout-btn" onclick="logoutAlumno()">Salir</button>
     </div>
     ${estadoSheetsHtml("recargarAlumno('" + a.codigo + "')")}
@@ -780,7 +822,7 @@ function renderAlumnoView(a) {
       </div>
       <div class="barra-track"><div class="barra-fill ${rest===0?"verde":""}" style="width:${pct}%"></div></div>
     </div>
-    <div class="cal-card">${buildCal(m.clases, yr, mo - 1)}</div>
+    <div class="cal-card">${buildCal(a.meses.flatMap(x => x.clases), yr, mo - 1)}</div>
     <div class="clases-card"><div class="prog-title">Tus clases</div>${clasesHtml}</div>
     ${a.drive ? `<a class="drive-btn" href="${a.drive}" target="_blank">Ver materiales de clase en Drive</a>` : ""}
     <a class="wa-btn" href="https://wa.me/?text=${msg}">Escribirle a Paloma por WhatsApp</a>`;
@@ -802,7 +844,7 @@ function logoutAlumno() {
 
 async function doPalLogin() {
   await datosListos;
-  if (document.getElementById("pal-input").value.trim() !== PALOMA_CODE) { document.getElementById("pal-error").textContent = "Código incorrecto."; return; }
+  if (await huella(document.getElementById("pal-input").value.trim().toLowerCase()) !== PALOMA_HASH) { document.getElementById("pal-error").textContent = "Código incorrecto."; return; }
   document.getElementById("pal-login-box").style.display = "none";
   renderPalomaView();
   document.getElementById("pal-view").style.display = "block";
@@ -813,7 +855,12 @@ function renderPalomaView() {
   const now = new Date();
   const mesActual = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
   let html = estadoSheetsHtml("recargarPaloma()") + resumenPagosHtml(mesActual) + `<span class="section-label">Tus alumnos</span>`;
-  alumnos.forEach((a, i) => {
+  // Primero los alumnos activos y al final los que están en pausa
+  const orden = alumnos.map((a, i) => i).sort((x, y) => (alumnos[x].pausa ? 1 : 0) - (alumnos[y].pausa ? 1 : 0));
+  let tituloPausa = false;
+  orden.forEach(i => {
+    const a = alumnos[i];
+    if (a.pausa && !tituloPausa) { html += `<span class="section-label" style="margin-top:18px">En pausa</span>`; tituloPausa = true; }
     const idx = palMesIdx[i] !== undefined ? palMesIdx[i] : idxMesDefault(a);
     const m = a.meses[idx];
     const tomadas = calcTomadas(a, idx);
@@ -824,26 +871,27 @@ function renderPalomaView() {
     let estClass = "est-inicio", estTxt = "Sin iniciar";
     if (tomadas > 0 && rest > 0) { estClass = "est-curso"; estTxt = "En curso"; }
     else if (rest <= 0 && tomadas > 0) { estClass = "est-completo"; estTxt = "Completo"; }
+    if (a.pausa) { estClass = "est-pausa"; estTxt = "En pausa"; }
     const precioNormal = packTotal * m.precioHora;
     const aPagar = Math.max(0, precioNormal - m.descuento);
     const clasesHtml = m.clases.map(claseRowHtml).join("");
-    const msg = encodeURIComponent(`Hola ${a.nombre}! Te cuento cómo vas este mes: tenés ${tomadas} clase${tomadas!==1?"s":""} realizadas y te quedan ${rest} hora${rest!==1?"s":""}. ${rest===0?"Pack completo, genial!":"Cualquier cosa me avisás."}`);
+    const msg = encodeURIComponent(a.pausa ? `Hola ${a.nombre}! ¿Cómo estás? Te escribo para saber si querés retomar las clases.` : `Hola ${a.nombre}! Te cuento cómo vas este mes: tenés ${tomadas} clase${tomadas!==1?"s":""} realizadas y te quedan ${rest} hora${rest!==1?"s":""}. ${rest===0?"Pack completo, genial!":"Cualquier cosa me avisás."}`);
     const mesTabs = a.meses.length > 1 ? `<div class="mes-tabs" style="margin-bottom:8px">${a.meses.map((mes, j) => `<button class="mes-tab ${j===idx?"active":""}" onclick="palSetMes(${i},${j})">${mes.label}</button>`).join("")}</div>` : "";
     const [yr, mo] = m.mes.split("-").map(Number);
     html += `<div class="pal-alumno-card">
       <div class="pal-top">
         <div class="pal-avatar">${initials(a.nombre)}</div>
-        <div><div class="pal-nombre">${a.nombre}</div><div class="pal-pack">${m.pack?"Pack "+m.pack+"hs":"Por confirmar"} · ${a.horario} · código: ${a.codigo}</div></div>
+        <div><div class="pal-nombre">${a.nombre}</div><div class="pal-pack">${m.pack?"Pack "+m.pack+"hs":"Por confirmar"} · ${a.pausa ? "antes: " : ""}${a.horario} · código: ${a.codigo}</div></div>
         <div class="pal-estado ${estClass}">${estTxt}</div>
       </div>
       ${mesTabs}
-      ${m.acumulaDesdeMesAnterior ? `<div class="pago-card" style="margin-bottom:8px;font-size:12px">Este mes <strong>ya pagó</strong> (continuación del pack)</div>` : `<div class="pago-card" style="margin-bottom:8px;font-size:12px">Este mes paga <strong>AR$${aPagar}</strong>${m.descuento>0?` (descuento AR$${m.descuento})`:""}<br><span style="font-size:11px;color:var(--muted)">Precio por hora: AR$${m.precioHora}</span></div>`}
+      ${a.pausa ? "" : m.usd ? `<div class="pago-card" style="margin-bottom:8px;font-size:12px">Este mes paga <strong>US$${m.usd}</strong> por PayPal</div>` : m.acumulaDesdeMesAnterior ? `<div class="pago-card" style="margin-bottom:8px;font-size:12px">Este mes <strong>ya pagó</strong> (continuación del pack)</div>` : `<div class="pago-card" style="margin-bottom:8px;font-size:12px">Este mes paga <strong>AR$${aPagar}</strong>${m.descuento>0?` (descuento AR$${m.descuento})`:""}<br><span style="font-size:11px;color:var(--muted)">Precio por hora: AR$${m.precioHora}</span></div>`}
       <div class="pal-nums"><span>${tomadas} realizadas</span><span>${rest} restantes de ${packTotal}hs</span></div>
       <div class="pal-barra-track"><div class="pal-barra-fill ${verde?"verde":""}" style="width:${pct}%"></div></div>
       <button class="toggle-btn" onclick="palToggle(${i})">${palExp[i]?"Ocultar detalle ▲":"Ver clases y calendario ▼"}</button>
-      ${palExp[i]?`<div class="cal-card" style="margin-top:8px">${buildCal(m.clases, yr, mo-1)}</div><div class="clases-card" style="margin-top:8px">${clasesHtml}</div>`:""}
+      ${palExp[i]?`<div class="cal-card" style="margin-top:8px">${buildCal(a.meses.flatMap(x => x.clases), yr, mo-1)}</div><div class="clases-card" style="margin-top:8px">${clasesHtml}</div>`:""}
       ${a.drive ? `<a class="drive-btn" style="margin-top:8px;display:block;text-decoration:none" href="${a.drive}" target="_blank">Ver carpeta de Drive</a>` : ""}
-      <a class="wa-btn" style="display:block;text-decoration:none" href="https://wa.me/?text=${msg}">Mandar estado por WhatsApp</a>
+      <a class="wa-btn" style="display:block;text-decoration:none" href="https://wa.me/?text=${msg}">${a.pausa ? "Escribirle para retomar" : "Mandar estado por WhatsApp"}</a>
     </div>`;
   });
   html += `<button class="logout-btn" style="width:100%;margin-top:4px" onclick="logoutPaloma()">Cerrar sesión</button>`;
@@ -856,21 +904,24 @@ function resumenPagosHtml(mesActual) {
   const porMes = {};
   alumnosBase.forEach(a => {
     a.meses.forEach(m => {
-      if (!porMes[m.mes]) porMes[m.mes] = { label: m.label, total: 0, detalle: [] };
-      const monto = m.acumulaDesdeMesAnterior ? 0 : Math.max(0, (m.pack || 8) * m.precioHora - m.descuento);
+      if (!porMes[m.mes]) porMes[m.mes] = { label: m.label, total: 0, totalUsd: 0, detalle: [] };
+      const monto = m.acumulaDesdeMesAnterior || m.usd ? 0 : Math.max(0, (m.pack || 8) * m.precioHora - m.descuento);
       porMes[m.mes].total += monto;
-      porMes[m.mes].detalle.push({ nombre: a.nombre, monto, yaPago: !!m.acumulaDesdeMesAnterior });
+      porMes[m.mes].totalUsd += m.usd || 0;
+      porMes[m.mes].detalle.push({ nombre: a.nombre, monto, usd: m.usd || 0, yaPago: !!m.acumulaDesdeMesAnterior });
     });
   });
   const meses = Object.keys(porMes).sort().reverse();
   const filas = meses.map(k => {
     const d = porMes[k];
     const actual = k === mesActual;
-    const detalle = d.detalle.map(x => `<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);padding:2px 0"><span>${x.nombre}</span><span>${x.yaPago ? "ya pagó" : "AR$" + x.monto}</span></div>`).join("");
+    // Pesos y dólares se muestran por separado, sin convertir
+    const totalTxt = [d.total || !d.totalUsd ? "AR$" + d.total : "", d.totalUsd ? "US$" + d.totalUsd : ""].filter(Boolean).join(" + ");
+    const detalle = d.detalle.map(x => `<div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);padding:2px 0"><span>${x.nombre}</span><span>${x.yaPago ? "ya pagó" : x.usd ? "US$" + x.usd : "AR$" + x.monto}</span></div>`).join("");
     return `<details ${actual ? "open" : ""} style="border-top:1px solid var(--border);padding:8px 0">
       <summary style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none">
         <span style="font-size:13px;font-weight:600">${d.label}${actual ? ' <span style="font-size:10px;background:var(--green-pale);color:var(--green-dark);padding:2px 7px;border-radius:20px;margin-left:4px">este mes</span>' : ""}</span>
-        <span style="font-size:${actual ? 20 : 15}px;font-weight:800;color:var(--iris)">AR$${d.total}</span>
+        <span style="font-size:${actual ? 20 : 15}px;font-weight:800;color:var(--iris)">${totalTxt}</span>
       </summary>
       <div style="margin-top:6px">${detalle}</div>
     </details>`;
